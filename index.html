@@ -81,6 +81,20 @@ footer{background:var(--ink);color:#fff;padding:42px 0 28px;margin-top:30px}
 .copy{border-top:1px solid rgba(255,255,255,.14);margin-top:28px;padding-top:18px;color:#9ba1aa;font-size:14px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .toast{position:fixed;bottom:22px;right:50%;transform:translate(50%,90px);background:var(--ink);color:#fff;border-radius:999px;padding:12px 20px;font-weight:900;transition:.3s;z-index:50}
 .toast.show{transform:translate(50%,0)}
+.back-close{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));inset-inline-start:16px;z-index:80;background:var(--ink);color:#fff;border:2px solid #fff;border-radius:999px;padding:12px 22px;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 16px 36px rgba(16,17,20,.35);opacity:0;pointer-events:none;transform:translateY(16px);transition:.25s}
+.back-close.show{opacity:1;pointer-events:auto;transform:none}
+.back-close:active{transform:scale(.96)}
+.card{cursor:pointer}
+.modal{position:fixed;inset:0;z-index:90;display:none}
+.modal.open{display:block}
+.modal-backdrop{position:absolute;inset:0;background:rgba(10,10,14,.72);backdrop-filter:blur(6px)}
+.modal-box{position:absolute;inset:auto 0 0 0;max-height:92dvh;overflow:auto;background:#fff;border-radius:28px 28px 0 0;padding:22px;box-shadow:var(--shadow)}
+@media(min-width:760px){.modal-box{inset:50% auto auto 50%;transform:translate(50%,-50%);width:min(680px,calc(100% - 40px));max-height:88dvh;border-radius:28px}}
+.modal-box img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:18px;margin-bottom:16px}
+.modal-box h3{font-size:28px;line-height:1.45;margin:10px 0}
+.modal-x{position:sticky;top:0;float:left;width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:22px;font-weight:900;cursor:pointer;z-index:2;box-shadow:0 10px 24px rgba(16,17,20,.3)}
+.modal-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+body.modal-open{overflow:hidden}
 @media(max-width:900px){.links{display:none}.hero-grid,.send,.about{grid-template-columns:1fr}.service-grid{grid-template-columns:repeat(2,1fr)}.news-grid{grid-template-columns:1fr}.brand small{display:none}}
 @media(max-width:560px){.service-grid,.stats{grid-template-columns:1fr}.hero{padding-top:38px}.send{padding:28px}.logo{width:56px;height:56px}.brand strong{font-size:21px}.nav .btn{padding:10px 14px}}
 </style>
@@ -258,6 +272,21 @@ footer{background:var(--ink);color:#fff;padding:42px 0 28px;margin-top:30px}
 <div class="copy"><span>© <span id="year"></span> حسكة عاجل. جميع الحقوق محفوظة.</span><span>صُنع بهوية الشعار: أسود · أحمر · أبيض · أخضر</span></div>
 </div></footer>
 <div class="toast" id="toast">تم نسخ نموذج الخبر</div>
+<button class="back-close" id="backClose" type="button" aria-label="إغلاق والرجوع">رجوع ✕</button>
+<div class="modal" id="newsModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+<div class="modal-backdrop" id="modalBackdrop"></div>
+<div class="modal-box">
+<button class="modal-x" id="modalClose" type="button" aria-label="إغلاق">✕</button>
+<img id="modalImg" alt="" hidden>
+<div class="meta"><span class="tag" id="modalTag"></span><span id="modalDate"></span></div>
+<h3 id="modalTitle"></h3>
+<p id="modalText"></p>
+<div class="modal-actions">
+<button class="btn btn-dark" id="modalBack" type="button">رجوع ✕</button>
+<a class="btn btn-red" id="modalLink" target="_blank" rel="noopener" href="#">اقرأ على فيسبوك</a>
+</div>
+</div>
+</div>
 <script>
 const ticker=document.getElementById('ticker'); ticker.innerHTML+=ticker.innerHTML;
 function clock(){try{document.getElementById('hasakaTime').textContent=new Intl.DateTimeFormat('ar-SY',{timeZone:'Asia/Damascus',hour:'2-digit',minute:'2-digit'}).format(new Date())}catch(e){}}
@@ -274,6 +303,64 @@ document.getElementById('copyTemplate').addEventListener('click',async()=>{
  const toast=document.getElementById('toast'); toast.classList.add('show');
  setTimeout(()=>toast.classList.remove('show'),2200);
 });
+(function(){
+ const modal=document.getElementById('newsModal');
+ const backBtn=document.getElementById('backClose');
+ let modalPushed=false,lastFocus=null;
+ function showBack(){
+   const show=modal.classList.contains('open')||window.scrollY>420||!!location.hash;
+   backBtn.classList.toggle('show',show&&!modal.classList.contains('open'));
+ }
+ function openModal(card){
+   lastFocus=document.activeElement;
+   const img=card.querySelector('img.post-img');
+   const mImg=document.getElementById('modalImg');
+   if(img){mImg.src=img.src;mImg.alt=img.alt||'';mImg.hidden=false;}else{mImg.hidden=true;mImg.removeAttribute('src');}
+   document.getElementById('modalTag').textContent=(card.querySelector('.meta .tag')||{}).textContent||'خبر';
+   document.getElementById('modalDate').textContent=(card.querySelectorAll('.meta span')[1]||{}).textContent||'';
+   document.getElementById('modalTitle').textContent=(card.querySelector('h3')||{}).textContent||'';
+   document.getElementById('modalText').textContent=(card.querySelector('p')||{}).textContent||'';
+   const link=card.querySelector('a.read');
+   document.getElementById('modalLink').href=link?link.href:'#';
+   modal.hidden=false;
+   requestAnimationFrame(()=>modal.classList.add('open'));
+   document.body.classList.add('modal-open');
+   try{history.pushState({huModal:true},'',location.href);modalPushed=true;}catch(e){modalPushed=false;}
+   document.getElementById('modalClose').focus();
+   showBack();
+ }
+ function closeModal(fromPop){
+   if(!modal.classList.contains('open'))return;
+   modal.classList.remove('open');modal.hidden=true;
+   document.body.classList.remove('modal-open');
+   if(modalPushed&&!fromPop){modalPushed=false;history.back();}
+   modalPushed=false;
+   if(lastFocus&&lastFocus.focus)lastFocus.focus();
+   showBack();
+ }
+ document.querySelectorAll('.card').forEach(card=>{
+   card.setAttribute('tabindex','0');
+   card.addEventListener('click',e=>{
+     if(e.target.closest('a'))return;
+     openModal(card);
+   });
+   card.addEventListener('keydown',e=>{
+     if(e.key==='Enter'||e.key===' '){e.preventDefault();openModal(card);}
+   });
+ });
+ document.getElementById('modalClose').addEventListener('click',()=>closeModal(false));
+ document.getElementById('modalBack').addEventListener('click',()=>closeModal(false));
+ document.getElementById('modalBackdrop').addEventListener('click',()=>closeModal(false));
+ window.addEventListener('popstate',()=>{if(modal.classList.contains('open'))closeModal(true);showBack();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal(false);});
+ backBtn.addEventListener('click',()=>{
+   if(location.hash){history.back();}
+   else{window.scrollTo({top:0,behavior:'smooth'});}
+ });
+ window.addEventListener('scroll',showBack,{passive:true});
+ window.addEventListener('hashchange',showBack);
+ showBack();
+})();
 </script>
 </body>
 </html>
